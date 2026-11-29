@@ -804,3 +804,30 @@ test.describe("shipment tracking workflow", () => {
     } finally { await Promise.all([logistics.close(), customer.close()]); }
   });
 });
+
+for (const [portal, paths] of Object.entries({
+  warehouse: ["/warehouse", "/warehouse/scan", "/warehouse/exceptions", "/warehouse/package-services"],
+  inspector: ["/inspector", "/inspector/scan"],
+  logistics: ["/logistics", "/logistics/scan"],
+  support: ["/support/tickets"],
+})) {
+  test(`signed-in layout sweep: ${portal}`, async ({ browser, baseURL }) => {
+    test.skip(!process.env.E2E_STAFF_ACCOUNTS, "Requires disposable employee fixtures.");
+    test.setTimeout(120_000);
+    const context = await browser.newContext({ baseURL, storageState: `e2e/.auth/${portal}.json` });
+    try {
+      const page = await context.newPage();
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const path of paths) {
+          const result = await page.goto(path);
+          expect.soft(result?.status(), path).toBe(200);
+          expect.soft(new URL(page.url()).pathname, path).toBe(path);
+          await expect.soft(page.locator("main").first(), path).toBeVisible();
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          expect.soft(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(1);
+        }
+      }
+    } finally { await context.close(); }
+  });
+}
