@@ -34,6 +34,19 @@ try {
     passwordHash: await bcrypt.hash(password, 12),
     roles: { create: { roleId: role.id } },
   }, select: { id: true, email: true } });
+  const layoutUsers = {};
+  for (const [portal, code] of [["seller", "seller"], ["sales", "kam"]]) {
+    const role = await prisma.role.findUniqueOrThrow({ where: { code } });
+    const employee = await prisma.user.create({
+      data: { email: `layout-${portal}-${randomBytes(8).toString("hex")}@example.test`, fullName: `Synthetic ${portal} reviewer`, status: "ACTIVE", passwordHash: await bcrypt.hash(password, 12), roles: { create: { roleId: role.id } } },
+      select: { id: true, email: true },
+    });
+    layoutUsers[portal] = { ...employee, portal, password };
+  }
+  const layoutSeller = await prisma.sellerProfile.create({ data: {
+    userId: layoutUsers.seller.id, businessName: "Synthetic layout store", storeSlug: `layout-store-${randomBytes(8).toString("hex")}`, status: "APPROVED", originCountryCode: "BD",
+  } });
+  process.env.E2E_LAYOUT_PORTALS = JSON.stringify({ seller: { ...layoutUsers.seller, storeSlug: layoutSeller.storeSlug }, sales: layoutUsers.sales });
   const station = await prisma.warehouse.create({ data: { name: "Assigned browser station", country: "CN", type: "ORIGIN" } });
   // Direct legacy/import writers must obey the same case-insensitive identity
   // rule as supplier dispatch. Dedicated synthetic order, never customer data.

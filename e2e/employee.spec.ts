@@ -2,6 +2,23 @@ import { test, expect } from "./fixtures";
 import { createHmac } from "node:crypto";
 import type { Page } from "@playwright/test";
 
+async function auditPortalLayouts(page: Page, paths: string[]) {
+  const originalViewport = page.viewportSize();
+  try {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of paths) {
+        expect.soft((await page.goto(path))?.status(), path).toBe(200);
+        expect.soft(new URL(page.url()).pathname, path).toBe(path);
+        await expect.soft(page.locator("h1").first(), path).toBeVisible();
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} at ${width}px`).toBeLessThanOrEqual(1);
+      }
+    }
+  } finally {
+    if (originalViewport) await page.setViewportSize(originalViewport);
+  }
+}
+
 async function pausePurchaseRefresh(page: Page, orderId: string) {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
@@ -63,6 +80,7 @@ test.describe("admin MFA", () => {
       expect(codes.length).toBe(10);
       await expect(page.getByRole("heading", { name: "Recovery codes", exact: true })).toBeVisible();
       expect((await context.request.get("/api/v1/admin/users")).status()).toBe(200);
+      await auditPortalLayouts(page, ["/admin", "/admin/orders", "/admin/products", "/admin/launch-readiness", "/admin/private-videos", `/admin/purchases/${credentials.capacity.orderId}`]);
       await page.goto(`/admin/purchases/${credentials.capacity.orderId}`);
       await expect(page.getByRole("heading", { name: "Evidence record limit reached", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Save private supplier record" })).toHaveCount(0);
@@ -443,7 +461,7 @@ test.describe("privileged officer MFA boundaries", () => {
   for (const portal of ["finance", "compliance"]) {
     test(`${portal} enrollment grants only its protected tools`, async ({ browser, baseURL }) => {
       test.skip(!process.env.E2E_PRIVILEGED, "Requires disposable privileged officers.");
-      test.setTimeout(90_000);
+      test.setTimeout(150_000);
       const accounts = JSON.parse(process.env.E2E_PRIVILEGED!) as { portal: string; email: string; password: string }[];
       const account = accounts.find(item => item.portal === portal)!;
       const ownEndpoint = portal === "finance" ? "/api/v1/finance/payment-reconciliation" : "/api/v1/compliance/screenings";
@@ -469,6 +487,9 @@ test.describe("privileged officer MFA boundaries", () => {
         await page.getByRole("button", { name: "I saved them — continue" }).click();
         await expect(page).toHaveURL(new RegExp(`/${portal}$`), { timeout: 30_000 });
         await expect(page.locator("h1")).toBeVisible();
+        await auditPortalLayouts(page, portal === "finance"
+          ? ["/finance", "/finance/fx-rates", "/finance/payment-reconciliation", "/finance/refunds", "/finance/reports"]
+          : ["/compliance"]);
         if (process.env.E2E_SCREENINGS) {
           const cases = JSON.parse(process.env.E2E_SCREENINGS) as { id: string; decision: string }[];
           if (portal === "finance") {
@@ -828,6 +849,25 @@ for (const [portal, paths] of Object.entries({
           expect.soft(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(1);
         }
       }
+    } finally { await context.close(); }
+  });
+}
+
+for (const portal of ["seller", "sales"] as const) {
+  test(`signed-in layout sweep: ${portal}`, async ({ browser, baseURL }) => {
+    test.skip(!process.env.E2E_LAYOUT_PORTALS, "Requires disposable role fixtures.");
+    test.setTimeout(120_000);
+    const account = JSON.parse(process.env.E2E_LAYOUT_PORTALS!)[portal];
+    const context = await browser.newContext({ baseURL });
+    try {
+      const response = await context.request.post("/api/v1/auth/login", {
+        headers: { Origin: baseURL! },
+        data: { portal, email: account.email, password: account.password },
+      });
+      expect(response.status()).toBe(200);
+      await auditPortalLayouts(await context.newPage(), portal === "sales"
+        ? ["/sales"]
+        : ["/seller/dashboard", "/seller/integrations", "/seller/orders", "/seller/products", "/seller/products/import", "/seller/products/new", "/seller/reels", "/seller/store"]);
     } finally { await context.close(); }
   });
 }
