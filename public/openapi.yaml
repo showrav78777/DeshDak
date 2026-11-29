@@ -13275,6 +13275,150 @@
         }
       }
     },
+    "/operations/inspection-evidence/{evidenceId}/video": {
+      "get": {
+        "operationId": "get_operations_inspection_evidence_evidenceId_video",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Play private inspection video with optional byte ranges",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "x-crossly-access": "authenticated",
+        "parameters": [
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized video response",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Authorized video byte range",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "416": {
+            "description": "Requested byte range is unsatisfiable"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "Private video service unavailable"
+          }
+        }
+      },
+      "head": {
+        "operationId": "head_operations_inspection_evidence_evidenceId_video",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Check private inspection video metadata",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "x-crossly-access": "authenticated",
+        "parameters": [
+          {
+            "name": "evidenceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized video response"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "416": {
+            "description": "Requested byte range is unsatisfiable"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "Private video service unavailable"
+          }
+        }
+      }
+    },
     "/operations/inspections/lookup": {
       "get": {
         "operationId": "get_operations_inspections_lookup",
@@ -19902,6 +20046,10 @@
                 "availableForInspection"
               ],
               "properties": {
+                "privateVideo": {
+                  "type": "boolean",
+                  "description": "Use the private MP4 playback route for this item."
+                },
                 "availableForInspection": {
                   "type": "boolean",
                   "description": "False for quarantined, non-stored or cleanup-fenced linked uploads. Never authorizes a mutation by itself."

@@ -1,3 +1,4 @@
+import { privateVideoRuntime } from "@/modules/private-storage/video-runtime";
 import { type NextRequest } from "next/server";
 import { apiError, apiSuccess } from "@/lib/api";
 import { hasTrustedMutationOrigin } from "@/lib/mfa-session";
@@ -36,13 +37,22 @@ export async function POST(request: NextRequest, context: RouteContext<"/api/v1/
       const orderLock = await tx.order.updateMany({ where: { id: current.orderId, status: current.order.status }, data: { updatedAt: new Date() } });
       if (orderLock.count !== 1) throw new Error("INSPECTION_CONFLICT");
       if (await tx.package.count({ where: { orderId: current.orderId, isOutboundActive: true, status: "EXPECTED" } })) throw new Error("INSPECTION_CONFLICT");
+      await tx.$queryRaw`SELECT "id" FROM "Package" WHERE "id"=${packageId} FOR UPDATE`;
       if (parsed.data.mediaReference) {
         if (!inspectionEvidencePattern.test(parsed.data.mediaReference)) throw new Error("INVALID_EVIDENCE");
         const evidenceId = parsed.data.mediaReference.split("/")[1];
         await tx.$queryRaw`SELECT "id" FROM "InspectionEvidence" WHERE "id"=${evidenceId} AND "packageId"=${packageId} FOR SHARE`;
-        const evidence = await tx.inspectionEvidence.findFirst({ where: { id: evidenceId, packageId }, select: { mediaKind: true, privateVideoLink: { select: { id: true } }, privatePhotoLink: { select: { uploadId: true } } } });
+        const evidence = await tx.inspectionEvidence.findFirst({ where: { id: evidenceId, packageId }, select: { mediaKind: true, privateVideoLink: { select: { jobId: true } }, privatePhotoLink: { select: { uploadId: true } } } });
         if (!evidence || (parsed.data.type !== "BASIC" && evidence.mediaKind !== parsed.data.type)) throw new Error("INVALID_EVIDENCE");
-        if (evidence.privateVideoLink) throw new Error("EVIDENCE_UNDER_REVIEW");
+        if (evidence.privateVideoLink) {
+          const jobId = evidence.privateVideoLink.jobId;
+          await tx.$queryRaw`SELECT "id" FROM "PrivateVideoJob" WHERE "id"=${jobId} FOR SHARE`;
+          const job = await tx.privateVideoJob.findFirst({
+            where: { id: jobId, packageId, status: "STORED", quarantine: null, uploads: { some: { status: "STORED" }, every: { status: "STORED" } } },
+            select: { id: true },
+          });
+          if (!job || !privateVideoRuntime() || parsed.data.type !== "VIDEO") throw new Error("EVIDENCE_UNDER_REVIEW");
+        }
         if (evidence.privatePhotoLink) {
           await tx.$queryRaw`SELECT "id" FROM "PrivatePhotoUpload" WHERE "id"=${evidence.privatePhotoLink.uploadId} FOR SHARE`;
           const upload = await tx.privatePhotoUpload.findUnique({ where: { id: evidence.privatePhotoLink.uploadId }, select: { status: true, purpose: true, quarantine: { select: { id: true } }, cleanupAttempt: { select: { id: true } } } });

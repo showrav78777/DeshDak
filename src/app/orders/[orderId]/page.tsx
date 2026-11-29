@@ -1,3 +1,4 @@
+import { privateVideoRuntime } from "@/modules/private-storage/video-runtime";
 import Link from "next/link";
 import { PrintPageButton } from "@/components/print-page-button";
 import { notFound, redirect } from "next/navigation";
@@ -36,7 +37,7 @@ export default async function OrderDetailsPage({ params }: PageProps<"/orders/[o
         statusHistory: { orderBy: { createdAt: "asc" } },
         shippingQuotes: { orderBy: { version: "desc" }, take: 1 },
         rmas: { select: { id: true, reference: true, shipmentId: true, status: true }, orderBy: { createdAt: "desc" } },
-        packages: { include: { warehouse: { select: { name: true, country: true } }, inspectionEvidence: { where: { privateVideoLink: { is: null } }, select: { id: true, mediaKind: true, createdAt: true }, orderBy: { createdAt: "desc" } }, shipmentPackages: { include: { shipment: { include: { events: { orderBy: { occurredAt: "desc" } } } } } } } },
+        packages: { include: { warehouse: { select: { name: true, country: true } }, inspections: { where: { type: "VIDEO" }, select: { mediaRefs: true } }, inspectionEvidence: { select: { id: true, mediaKind: true, createdAt: true, privateVideoLink: { select: { job: { select: { status: true, quarantine: { select: { id: true } } } } } } }, orderBy: { createdAt: "desc" } }, shipmentPackages: { include: { shipment: { include: { events: { orderBy: { occurredAt: "desc" } } } } } } } },
       },
     }),
     prisma.wallet.findUnique({ where: { userId_currency: { userId: session.userId, currency: "BDT" } }, select: { availableBalance: true } }),
@@ -59,7 +60,15 @@ export default async function OrderDetailsPage({ params }: PageProps<"/orders/[o
     <PrintPageButton label="Print / save order summary as PDF" />
     <a className="button secondary" href={`/api/v1/orders/${order.id}/summary`}>Download order summary PDF</a>
     <a className="button secondary" href={`/api/v1/orders/${order.id}/summary?template=demo-invoice`}>Download demo invoice PDF</a>
-    <section className="detail-card"><h2>Warehouse photos and videos</h2><p>View the physical product after arrival at the warehouse.</p>{order.packages.flatMap(pkg => pkg.inspectionEvidence.map(evidence => <div key={evidence.id}><b>{pkg.packageCode}</b><p>{evidence.createdAt.toLocaleString()}</p><a className="button secondary" href={`/api/v1/operations/inspection-evidence/${evidence.id}`} target="_blank" rel="noopener noreferrer">View {evidence.mediaKind === "VIDEO" ? "video" : "photo"}</a></div>))}{!order.packages.some(pkg => pkg.inspectionEvidence.length) ? <p>Photos and videos appear here when warehouse staff capture evidence.</p> : null}</section>
+    <section className="detail-card"><h2>Warehouse photos and videos</h2><p>View the physical product after arrival at the warehouse.</p>{order.packages.flatMap(pkg => pkg.inspectionEvidence.flatMap(evidence => {
+      const videoUrl = `/api/v1/operations/inspection-evidence/${evidence.id}/video`;
+      if (evidence.privateVideoLink) {
+        const attached = pkg.inspections.some(inspection => Array.isArray(inspection.mediaRefs) && inspection.mediaRefs.includes(`inspection-evidence/${evidence.id}`));
+        if (!attached || !privateVideoRuntime() || evidence.privateVideoLink.job.status !== "STORED" || evidence.privateVideoLink.job.quarantine) return [];
+        return [<div key={evidence.id}><b>{pkg.packageCode}</b><p>{evidence.createdAt.toLocaleString()}</p><video controls playsInline preload="none" src={videoUrl} aria-label={`Inspection video for ${pkg.packageCode}`} style={{ maxWidth: "100%" }} /></div>];
+      }
+      return [<div key={evidence.id}><b>{pkg.packageCode}</b><p>{evidence.createdAt.toLocaleString()}</p><a className="button secondary" href={`/api/v1/operations/inspection-evidence/${evidence.id}`} target="_blank" rel="noopener noreferrer">View {evidence.mediaKind === "VIDEO" ? "video" : "photo"}</a></div>];
+    }))}</section>
     {order.status === "DELIVERED" && order.items.length ? <section className="detail-card order-review-card"><div className="updates-head"><div><h2>Review delivered products</h2><p>Only verified purchases can be reviewed. Reviews appear publicly after moderation.</p></div></div>{order.items.map((item) => item.review ? <p className="review-submitted" key={item.id}><b>{item.productTitle}</b> · {item.review.status.replaceAll("_", " ").toLowerCase()}</p> : <ProductReviewForm key={item.id} orderItemId={item.id} productId={item.productId} productTitle={item.productTitle} />)}</section> : null}
     <section className="progress-card"><div className="progress-card-title"><div><h2>Order progress</h2><p>We update this timeline whenever your order moves forward.</p></div><span>{labels[order.status]}</span></div><div className="visual-stepper">{steps.map((step) => <div className={step.states.includes(order.status) ? "step-complete" : "step-pending"} key={step.label}><i>{step.icon}</i><b>{step.label}</b></div>)}</div></section>
     {order.couponRedemption || order.promotionApplication ? <section className="promotion-breakdown-card"><div><p className="eyebrow">YOUR SAVINGS</p><h2>Discounts locked with this order.</h2></div><dl>{order.promotionApplication ? <div><dt>Automatic promotion</dt><dd><b>{order.promotionApplication.promotionNameSnapshot}</b><span>{order.promotionApplication.customerMessageSnapshot}</span><strong>−{formatMarketMoney(order.promotionApplication.discountAmount, money)}</strong></dd></div> : null}{order.couponRedemption ? <div><dt>Coupon · {order.couponRedemption.couponCodeSnapshot}</dt><dd><b>{order.couponRedemption.couponNameSnapshot}</b><strong>−{formatMarketMoney(order.couponRedemption.discountAmount, money)}</strong></dd></div> : null}<div><dt>Total discount</dt><dd><strong>−{formatMarketMoney(order.discountTotal, money)}</strong></dd></div></dl></section> : null}

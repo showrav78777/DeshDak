@@ -6,12 +6,12 @@ const states: Record<string, string> = {
   BUSY: "The processor is busy. Check status before trying again.",
   QUEUED: "Video received and waiting for processing.",
   PROCESSING: "Video processing is underway.",
-  STORED: "Video stored privately.",
+  STORED: "Video stored privately. Use Process video to finish preparing it if it is missing from the evidence list.",
   REVIEW_REQUIRED: "Video requires staff review.",
   CANCELLED: "Video processing was cancelled.",
 };
 
-export function PrivateInspectionVideoUpload({ packageId, disabled }: { packageId: string; disabled: boolean }) {
+export function PrivateInspectionVideoUpload({ packageId, disabled, onReady }: { packageId: string; disabled: boolean; onReady?: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [key, setKey] = useState("");
   const [message, setMessage] = useState("");
@@ -42,6 +42,7 @@ export function PrivateInspectionVideoUpload({ packageId, disabled }: { packageI
         setMessage(result?.error?.message ?? "Status could not be confirmed. Keep the request key and check again.");
         return;
       }
+      if (processUpload && state === "STORED" && typeof result.data.evidenceId === "string") onReady?.();
       setConfirmed(true);
       setMessage(states[state]);
     } catch {

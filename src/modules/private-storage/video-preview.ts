@@ -21,8 +21,7 @@ export class PrivateVideoPreviewError extends Error {
 }
 const deny = () => new PrivateVideoPreviewError("PRIVATE_VIDEO_PREVIEW_DENIED");
 
-/** Internal staff preview only. Verified server authentication supplies sessionId.
- * No runtime route/publication switch is installed; originals are never selectable. */
+/** Private playback uses a verified session. Customers require a recorded video inspection. */
 export function createPrivateVideoPreview(db: PrismaClient, store: Pick<ReturnType<typeof createPrivateVideoArtifactStore>, "namespace" | "read">) {
   async function authorize(tx: Prisma.TransactionClient, input: Input) {
     const initial = await tx.authSession.findUnique({ where: { id: input.sessionId }, select: { userId: true } });
@@ -48,14 +47,16 @@ export function createPrivateVideoPreview(db: PrismaClient, store: Pick<ReturnTy
       return clock.now;
     }
     const now = await current();
-    if (session.portal === "customer") {
-      if (order.customerId !== initial.userId || !roles.some(role => ["customer_personal", "customer_business"].includes(role))) throw deny();
-      // Ownership alone cannot publish STAGED evidence. No customer byte/size read.
-      throw new PrivateVideoPreviewError("PRIVATE_VIDEO_NOT_PUBLISHED");
-    }
+    const customer = session.portal === "customer";
+    if (customer && (order.customerId !== initial.userId || !roles.some(role => ["customer_personal", "customer_business"].includes(role)))) throw deny();
+    const publication = customer ? await tx.inspection.findFirst({
+      where: { packageId: parcel.id, type: "VIDEO", mediaRefs: { array_contains: [`inspection-evidence/${input.evidenceId}`] } },
+      select: { id: true },
+    }) : null;
+    if (customer && !publication) throw new PrivateVideoPreviewError("PRIVATE_VIDEO_NOT_PUBLISHED");
     const admin = session.portal === "admin" && roles.includes("admin") && session.mfaVerifiedAt && now.getTime() - session.mfaVerifiedAt.getTime() <= 15 * 60000;
     const worker = assigned && (session.portal === "inspector" && roles.includes("inspector") || session.portal === "warehouse" && roles.includes("warehouse_worker"));
-    if (!admin && !worker) throw deny();
+    if (!customer && !admin && !worker) throw deny();
     const initialLink = await tx.privateVideoEvidenceLink.findUnique({ where: { evidenceId: input.evidenceId }, select: { id: true, jobId: true, processingProofId: true } });
     if (!initialLink) throw deny();
     await tx.$queryRaw`SELECT "id" FROM "PrivateVideoJob" WHERE "id" = ${initialLink.jobId} FOR SHARE`;
@@ -82,7 +83,7 @@ export function createPrivateVideoPreview(db: PrismaClient, store: Pick<ReturnTy
     if (evidence.mimeType !== "video/mp4" || evidence.sha256 !== refs[1].plaintextSha256 || evidence.sizeBytes !== refs[1].sizeBytes) throw deny();
     const finalNow = await current();
     if (proof.verifiedAt < job.createdAt || proof.verifiedAt > finalNow || admin && session.mfaVerifiedAt && finalNow.getTime() - session.mfaVerifiedAt.getTime() > 15 * 60000) throw deny();
-    return { actorId: initial.userId, packageId: parcel.id, orderId: parcel.orderId, customerId: order.customerId, linkId: link.id, proofId: proof.id, manifestSha256: proof.manifestSha256, refs, selected: refs[input.artifact === "video" ? 1 : 2] };
+    return { publicationId: publication?.id, actorId: initial.userId, packageId: parcel.id, orderId: parcel.orderId, customerId: order.customerId, linkId: link.id, proofId: proof.id, manifestSha256: proof.manifestSha256, refs, selected: refs[input.artifact === "video" ? 1 : 2] };
   }
   return { async read(raw: Request) {
     let input: Input | undefined, failureLogged = false;

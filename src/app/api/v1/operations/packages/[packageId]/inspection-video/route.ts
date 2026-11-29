@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/prisma";
+import { createPrivateVideoEvidence } from "@/modules/private-storage/video-evidence";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError, apiSuccess } from "@/lib/api";
@@ -43,7 +45,11 @@ async function handle(request: NextRequest, context: Context, upload: boolean) {
     if (processUpload) {
       const { uploadId } = await runtime.queue.status(scope);
       const result = await runtime.queue.run({ ...scope, uploadId });
-      return apiSuccess(result, { status: 200, headers: noStore });
+      if (result.state !== "STORED") return apiSuccess(result, { status: 200, headers: noStore });
+      const uploadRecord = await prisma.privateVideoUpload.findFirst({ where: { id: uploadId, actorId: scope.actorId, packageId, status: "STORED" }, select: { storedJobId: true } });
+      if (!uploadRecord?.storedJobId) throw new Error("Stored job unavailable");
+      const { evidenceId } = await createPrivateVideoEvidence(prisma, runtime.store).bind({ actorId: scope.actorId, sessionId: scope.sessionId, jobId: uploadRecord.storedJobId });
+      return apiSuccess({ ...result, evidenceId }, { status: 200, headers: noStore });
     }
     const result = upload ? await runtime.queue.enqueueRequest(scope, request) : await runtime.queue.status(scope);
     return apiSuccess(result, { status: upload ? 202 : 200, headers: noStore });

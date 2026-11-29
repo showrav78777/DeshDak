@@ -32,7 +32,8 @@ for (const operation of operations) {
   const providerProtocol = operation.path === "/payments/sslcommerz/ipn" || operation.path === "/payments/sslcommerz/return/{outcome}";
   const browserOauthRedirect = operation.path === "/auth/oauth/google/start" || operation.path === "/auth/oauth/google/callback";
   const usesEnvelope = operation.source.includes("apiSuccess") || operation.source.includes("apiError") || operation.path === "/auth/logout";
-  assert(usesEnvelope || providerProtocol || browserOauthRedirect, `JSON API operation does not use the standard envelope helpers: ${operation.method.toUpperCase()} ${operation.path}`);
+  const privateVideo = operation.path === "/operations/inspection-evidence/{evidenceId}/video" && ["get", "head"].includes(operation.method);
+  assert(usesEnvelope || providerProtocol || browserOauthRedirect || privateVideo, `JSON API operation does not use the standard envelope helpers: ${operation.method.toUpperCase()} ${operation.path}`);
   if (providerProtocol) assert(published["x-crossly-access"].startsWith("external-provider-"), `Provider callback is missing explicit external-protocol access metadata: ${operation.path}`);
   if (browserOauthRedirect) assert(published["x-crossly-access"] === "browser-oauth-redirect" && published.responses?.["303"], `OAuth redirect is missing explicit browser-redirect contract metadata: ${operation.path}`);
 }

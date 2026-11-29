@@ -60,6 +60,16 @@ export async function verifyPrivateVideoPreview(context) {
     const image = await get(staff, {}, "GET", "/poster"); assert.equal(image.response.status, 200); assert.equal(image.response.headers.get("content-type"), "image/jpeg"); assert.deepEqual(image.body, poster);
     assert.equal((await get(worker)).response.status, 200);
     await deniedWithoutRead(owner, 409, { Range: "bytes=9999-" }); await deniedWithoutRead(other, 403, { Range: "bytes=9999-" }); await deniedWithoutRead(finance, 403);
+    const published = await db.inspection.create({ data: { packageId: parcel.id, inspectorId: staff.user.id, type: "VIDEO", result: "PASSED", mediaRefs: [`inspection-evidence/${evidenceId}`] } });
+    try {
+      const result = await get(owner, { Range: "bytes=0-3" });
+      assert.equal(result.response.status, 206);
+      assert.deepEqual(result.body, video.subarray(0, 4));
+      await deniedWithoutRead(other, 403);
+    } finally {
+      await db.inspection.delete({ where: { id: published.id } });
+    }
+
     await deniedWithoutRead(staff, 403, {}, "/original");
     assert.equal((await get(staff, {}, "POST")).response.status, 405);
     assert.equal((await serve({ sessionId: staff.session.id, evidenceId: randomUUID(), artifact: "video" })).status, 403);
@@ -96,6 +106,6 @@ export async function verifyPrivateVideoPreview(context) {
     } }), store);
     assert.equal((await createPrivateVideoPreviewResponse(failing)({ sessionId: staff.session.id, evidenceId, artifact: "video" })).status, 503);
     assert.equal(await db.auditLog.count({ where: { entityId: evidenceId, action: "private_video.previewed" } }), beforeAudit);
-    console.log("Private staged preview passed: actual local HTTP GET/HEAD/206/416, bounded/overflow-safe byte ranges, suffix/open ranges, unknown/multipart/If-Range fallback, poster delivery, no original reads, private headers, inspector/warehouse/admin access, unpublished owner and cross-customer denial, session/assignment/ownership/reference changes during reads, tamper rejection and audit-failure blocking. Media/cloud/auth transport were synthetic; customer publication and runtime routes remain disabled.");
+    console.log("Private staged preview passed: actual local HTTP GET/HEAD/206/416, bounded/overflow-safe byte ranges, suffix/open ranges, unknown/multipart/If-Range fallback, poster delivery, no original reads, private headers, inspector/warehouse/admin access, unpublished owner and cross-customer denial, session/assignment/ownership/reference changes during reads, tamper rejection and audit-failure blocking. Media/cloud/auth transport were synthetic; customer playback requires a matching saved inspection.");
   } finally { setOnRead(null); server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 }
