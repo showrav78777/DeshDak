@@ -7,3 +7,9 @@ export function hidesCustomerChrome(pathname: string) {
     || pathname.startsWith("/print")
     || pathname.startsWith("/scan");
 }
+
+const CUSTOMER_AUTH_PATHS = new Set(["/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/security/mfa"]);
+
+export function isCustomerAuthPath(pathname: string) {
+  return CUSTOMER_AUTH_PATHS.has(pathname);
+}

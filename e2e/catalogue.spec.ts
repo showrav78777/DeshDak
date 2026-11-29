@@ -27,3 +27,17 @@ for (const path of ["/login", "/register"]) test(`${path} fits a small phone`, a
   await expect(page.getByRole("main").getByRole("link", { name: "DeshDak", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test("mobile homepage shortcuts fit and sign-in stays clear of fixed controls", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Mobile layout regression");
+  await page.goto("/");
+  const shortcut = page.getByRole("link", { name: /Bangladesh seller/ }).last();
+  await expect(shortcut).toBeVisible();
+  const box = await shortcut.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await expect(page.locator(".global-customer-actions")).toBeHidden();
+  await page.goto("/login");
+  await expect(page.getByRole("textbox", { name: "Email address" })).toBeVisible();
+  await expect(page.locator(".global-customer-actions")).toHaveCount(0);
+  await expect(page.locator(".mobile-marketplace-nav")).toHaveCount(0);
+});

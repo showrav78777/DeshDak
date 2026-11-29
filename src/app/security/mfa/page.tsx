@@ -6,15 +6,17 @@ import { getServerSession } from "@/lib/server-session";
 import { ROLE } from "@/lib/roles";
 import { prisma } from "@/lib/prisma";
 
+import { safeAdminPath } from "@/lib/safe-navigation";
+
 export const dynamic = "force-dynamic";
 
-export default async function PrivilegedMfaPage() {
+export default async function PrivilegedMfaPage({ searchParams }: PageProps<"/security/mfa">) {
   const session = await getServerSession();
   const isAdmin = session?.portal === "admin" && session.identityRoles.includes(ROLE.ADMIN);
   const isCompliance = session?.portal === "compliance" && session.identityRoles.includes(ROLE.COMPLIANCE);
   const isFinance = session?.portal === "finance" && session.identityRoles.includes(ROLE.FINANCE);
   if (!isAdmin && !isCompliance && !isFinance) redirect("/admin/login");
-  const continueTo = isCompliance ? "/compliance" : isFinance ? "/finance" : "/admin";
+  const continueTo = isCompliance ? "/compliance" : isFinance ? "/finance" : safeAdminPath((await searchParams).next);
   if (session.mfaVerifiedAt) redirect(continueTo);
   const method = await prisma.mfaMethod.findUnique({ where: { userId: session.userId }, select: { id: true } });
   const audience = isCompliance ? "compliance officer" : isFinance ? "finance officer" : "administrator";

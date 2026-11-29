@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { hidesCustomerChrome } from "@/lib/customer-route";
+import { hidesCustomerChrome, isCustomerAuthPath } from "@/lib/customer-route";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -69,7 +69,7 @@ export function PwaManager() {
     setShowHelp(false);
   }
 
-  if (!canOfferInstall || hidesCustomerChrome(pathname)) return null;
+  if (!canOfferInstall || hidesCustomerChrome(pathname) || isCustomerAuthPath(pathname)) return null;
   return (
     <aside className="pwa-install" aria-label="Install DeshDak application">
       <button className="pwa-install-action" onClick={install} type="button">

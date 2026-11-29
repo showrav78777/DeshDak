@@ -68,8 +68,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <CustomerFooter />
         <CustomerAdvertising />
         <GlobalCustomerActions />
-        <MobileMarketplaceNav />
         <PwaManager />
+        <MobileMarketplaceNav />
       </body>
     </html>
   );

@@ -12,3 +12,11 @@ export function safeInternalPath(value: unknown, fallback = "/dashboard") {
     return fallback;
   }
 }
+
+export function safeAdminPath(value: unknown) {
+  const path = safeInternalPath(value, "/admin");
+  const pathname = new URL(path, INTERNAL_ORIGIN).pathname;
+  if (pathname === "/admin") return path;
+  if (!pathname.startsWith("/admin/") || /^\/admin\/(?:login|setup)(?:\/|$)/i.test(pathname)) return "/admin";
+  return path;
+}

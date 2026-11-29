@@ -4,7 +4,7 @@ import Link from "next/link";
 import { DuarIcon } from "@/components/duar-icon";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { hidesCustomerChrome } from "@/lib/customer-route";
+import { hidesCustomerChrome, isCustomerAuthPath } from "@/lib/customer-route";
 
 export const CART_UPDATED_EVENT = "crossly:cart-updated";
 
@@ -20,7 +20,7 @@ export function MobileMarketplaceNav() {
   const pathname = usePathname();
   const [accountHref, setAccountHref] = useState("/login?next=/dashboard");
   const [cartCount, setCartCount] = useState(0);
-  const hidden = hidesCustomerChrome(pathname);
+  const hidden = hidesCustomerChrome(pathname) || isCustomerAuthPath(pathname);
 
   const refreshCart = useCallback(async () => {
     try {

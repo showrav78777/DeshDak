@@ -14,3 +14,9 @@
   .seller-login-shell .seller-login-card button { min-height: 48px; }
   .seller-login-shell .auth-links { flex-wrap: wrap; gap: 12px; }
 }
+
+@media (max-width: 640px) {
+  .customer-signin-shell { align-content: start; }
+  .customer-signin-shell .seller-login-intro { padding: 14px 20px; }
+  .customer-signin-shell .seller-login-intro > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

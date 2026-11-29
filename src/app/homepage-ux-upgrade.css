@@ -28,3 +28,15 @@
 .deshdak-home-banner{align-self:start;min-width:0;overflow:hidden;border-radius:18px;background:#0b1647}.deshdak-banner-actions{display:flex;flex-wrap:wrap;gap:12px;padding:16px}.deshdak-banner-actions .button{min-height:44px}@media(max-width:850px){.deshdak-home-banner{border-radius:0}.deshdak-banner-actions{padding:14px}}
 
 .deshdak-carousel{min-width:0;align-self:start;border:1px solid #dce5ee;border-radius:22px;overflow:hidden;background:#0b1647;box-shadow:0 18px 40px #0b164719}.deshdak-carousel-art{position:relative;aspect-ratio:3/1;isolation:isolate}.deshdak-carousel-art>[role=group]{position:absolute;inset:0}.deshdak-carousel-copy{position:absolute;inset:0;padding:clamp(22px,4vw,64px);background:linear-gradient(90deg,#081740ee,#08174066,transparent);color:white;display:flex;flex-direction:column;justify-content:center}.deshdak-carousel-copy span{font-size:12px;letter-spacing:.15em;color:#ffd37a;font-weight:800}.deshdak-carousel-copy h1{font-size:clamp(25px,3.8vw,60px);max-width:600px;line-height:1.08;margin:14px 0}.deshdak-carousel-copy p{max-width:420px;line-height:1.6}.carousel-arrow{position:absolute;top:50%;transform:translateY(-50%);border:1px solid #ffffff66;border-radius:50%;width:44px;height:44px;background:#0b1647b3;color:white;font-size:30px;cursor:pointer;z-index:2}.carousel-arrow.previous{left:10px}.carousel-arrow.next{right:10px}.deshdak-carousel-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:18px}.carousel-controls{display:flex;gap:8px}.carousel-controls button{min-width:44px;min-height:44px;border:1px solid #ffffff55;border-radius:30px;background:transparent;color:white;cursor:pointer;padding:8px}.carousel-controls button[aria-pressed=true]{background:#ffc14d;color:#0b1647}.deshdak-carousel button:focus-visible{outline:3px solid #ffc14d;outline-offset:2px}@media(max-width:850px){.deshdak-carousel{border-radius:16px}.deshdak-carousel-art{aspect-ratio:2/1}.deshdak-carousel-art img{object-fit:contain!important;background:#0b1647}.deshdak-carousel-copy{padding:24px 55px}.deshdak-carousel-copy p{display:none}.deshdak-carousel-footer{flex-wrap:wrap;padding:0 0 14px}.carousel-controls{padding:0 14px}.deshdak-banner-actions{margin:0}}
+
+.deshdak-carousel-art { aspect-ratio: auto; }
+.deshdak-carousel-art > [role=group] { position: relative; display: flex; flex-direction: column; }
+.deshdak-carousel-picture { position: relative; display: block; aspect-ratio: 3 / 1; }
+.deshdak-carousel-picture img { object-fit: contain !important; }
+.deshdak-carousel-copy { position: static; background: none; padding: 20px clamp(16px, 3vw, 40px) 4px; }
+.deshdak-carousel-copy h1 { font-size: clamp(26px, 3vw, 42px); margin: 6px 0 10px; }
+@media (max-width: 640px) {
+  .commerce-hero .hero-shortcuts { grid-template-columns: minmax(0, 1fr); }
+  .commerce-hero .hero-shortcuts a { min-height: 48px; }
+  .commerce-hero .hero-shortcuts b { min-width: 0; overflow-wrap: anywhere; }
+}

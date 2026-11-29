@@ -37,3 +37,12 @@ test("Admin sign-in safely recovers and waits for JavaScript", async ({ browser,
     await expect(page.getByRole("heading", { name: "Synthetic MFA handoff only", exact: true })).toBeVisible(); expect(requests).toBe(1);
   } finally { await context.close(); }
 });
+
+test("signed-out admin deep links preserve the intended page", async ({ page }) => {
+  for (const path of ["/admin/orders?status=PAID", "/admin/products", "/admin/warehouse-operations"]) {
+    await page.goto(path);
+    const url = new URL(page.url());
+    expect(url.pathname).toBe("/admin/login");
+    expect(url.searchParams.get("next")).toBe(path);
+  }
+});

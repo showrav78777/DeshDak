@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { HumanVerification } from "@/components/human-verification";
 import { useClientReady } from "@/components/use-client-ready";
 
-export function AdminLoginForm() {
+export function AdminLoginForm({ nextPath = "/admin" }: { nextPath?: string }) {
   const router = useRouter();
   const ready = useClientReady();
   const pending = useRef(false);
@@ -26,7 +26,7 @@ export function AdminLoginForm() {
       setConfirmed(true);
       const password = formElement.elements.namedItem("password");
       if (password instanceof HTMLInputElement) password.value = "";
-      router.push(data.nextAction === "SIGNED_IN" ? "/admin" : "/security/mfa"); router.refresh();
+      router.push(data.nextAction === "SIGNED_IN" ? nextPath : nextPath === "/admin" ? "/security/mfa" : `/security/mfa?next=${encodeURIComponent(nextPath)}`); router.refresh();
     } catch { setError("Could not confirm sign-in. Reload to check your session before trying again. Your entries are kept in this form only."); }
     finally { pending.current = false; setIsSubmitting(false); }
   }

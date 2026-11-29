@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { DuarIcon } from "@/components/duar-icon";
 import { usePathname, useRouter } from "next/navigation";
-import { hidesCustomerChrome } from "@/lib/customer-route";
+import { hidesCustomerChrome, isCustomerAuthPath } from "@/lib/customer-route";
 
 export const OPEN_SHOPPING_ASSISTANT_EVENT = "crossly:open-shopping-assistant";
 
 export function GlobalCustomerActions() {
   const pathname = usePathname();
   const router = useRouter();
-  if (hidesCustomerChrome(pathname)) return null;
+  if (hidesCustomerChrome(pathname) || isCustomerAuthPath(pathname)) return null;
 
   function openAssistant() {
     router.push("/assistant");

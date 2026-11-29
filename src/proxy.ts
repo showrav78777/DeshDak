@@ -57,6 +57,7 @@ export function proxy(request: NextRequest) {
   }
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set("x-request-id", requestId);
+  forwardedHeaders.set("x-deshdak-request-path", request.nextUrl.pathname + request.nextUrl.search);
 
   const hasBrowserSession = request.cookies.has("crossly_session") || request.cookies.has("__Host-crossly_session");
   const trustedMutation = isTrustedBrowserMutation({
