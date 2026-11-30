@@ -127,6 +127,15 @@ try {
   const staff = [];
   const adminRole = await prisma.role.findUniqueOrThrow({ where: { code: "admin" } });
   const admin = await prisma.user.create({ data: { email: `browser-admin-${randomBytes(12).toString("hex")}@example.test`, fullName: "Disposable MFA administrator", status: "ACTIVE", passwordHash: await bcrypt.hash(password, 12), roles: { create: { roleId: adminRole.id } } }, select: { id: true, email: true } });
+  const layoutCampaign = await prisma.marketingCampaign.create({ data: {
+    campaignCode: `CMP-${randomBytes(8).toString("hex").toUpperCase()}`,
+    idempotencyKey: randomBytes(24).toString("hex"), requestFingerprint: randomBytes(32).toString("hex"),
+    title: "Synthetic campaign with a longer title for the reporting layout",
+    body: "Report fixture for checking delivery, search and empty recipient states.",
+    matchedConsentCount: 0, frequencySuppressedCount: 0, recipientCount: 0, createdById: admin.id,
+  } });
+  process.env.E2E_ADMIN_LAYOUT_RECORDS = JSON.stringify({ campaignId: layoutCampaign.id, customerId: user.id });
+
   const supportReviewAdmins = {};
   const supportRole = await prisma.role.findUniqueOrThrow({ where: { code: "customer_service" } });
   for (const viewport of ["desktop", "mobile"]) {

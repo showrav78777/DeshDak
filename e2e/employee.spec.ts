@@ -85,7 +85,11 @@ test.describe("admin MFA", () => {
       const adminPaths = inventory.routes
         .filter(({ area, needsFixture, route }) => area === "admin" && !needsFixture && !["/admin/login", "/admin/setup"].includes(route))
         .map(({ route }) => route);
-      await auditPortalLayouts(page, [...adminPaths, `/admin/purchases/${credentials.capacity.orderId}`]);
+      const layoutRecords = JSON.parse(process.env.E2E_ADMIN_LAYOUT_RECORDS || "{}");
+      await auditPortalLayouts(page, [
+        ...adminPaths, `/admin/purchases/${credentials.capacity.orderId}`,
+        ...(layoutRecords.campaignId ? [`/admin/notifications/campaigns/${layoutRecords.campaignId}`, `/admin/customers/${layoutRecords.customerId}`] : []),
+      ]);
       await page.goto(`/admin/purchases/${credentials.capacity.orderId}`);
       await expect(page.getByRole("heading", { name: "Evidence record limit reached", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Save private supplier record" })).toHaveCount(0);
@@ -697,6 +701,7 @@ test.describe("warehouse handoff workflow", () => {
         await expect(page.getByText("Waiting for Inspector", { exact: true })).toBeVisible();
         if (index === 0) expect((await worker.request.post(receiptEndpoint, { headers: { ...expectedHeaders, "Idempotency-Key": `duplicate-parcel-${expected.packageCode}` }, data: expectedPayload })).status()).toBe(409);
       }
+      await auditPortalLayouts(page, [`/warehouse/scan/${fixture.orderNumber}`, "/warehouse/scan/UNKNOWN-RECORD"]);
       await page.goto("/warehouse/scan");
       await page.getByLabel("Package, order, or inbound tracking code").fill(fixture.orderNumber);
       await page.getByRole("button", { name: "Open task", exact: true }).click();
@@ -727,6 +732,9 @@ test.describe("warehouse handoff workflow", () => {
       await expect(page.getByText("Waiting for Inspector", { exact: true })).toBeVisible({ timeout: 30_000 });
       expect((await worker.request.post(`/api/v1/operations/packages/${pkg.id}/inspect`, { headers: { Origin: baseURL! }, data: { type: "BASIC", result: "PASSED" } })).status()).toBe(403);
       const inspectionPage = await inspector.newPage();
+      await auditPortalLayouts(inspectionPage, ["/inspector/scan/UNKNOWN-RECORD"]);
+      await inspectionPage.goto(`/inspector/scan/${pkg.packageCode}`);
+      await expect(inspectionPage).toHaveURL(new RegExp(`/inspector/packages/${pkg.packageCode}$`));
       await auditPortalLayouts(inspectionPage, [`/inspector/packages/${pkg.packageCode}`]);
       await inspectionPage.getByLabel("3. Inspection notes").fill("Synthetic test: packaging and quantity checked.");
       const inspectEndpoint = `/api/v1/operations/packages/${pkg.id}/inspect`;
@@ -795,6 +803,9 @@ test.describe("shipment tracking workflow", () => {
     const customer = await browser.newContext({ baseURL, storageState: "e2e/.auth/customer.json" });
     try {
       const page = await logistics.newPage();
+      await auditPortalLayouts(page, ["/logistics/scan/UNKNOWN-RECORD"]);
+      await page.goto(`/logistics/scan/${fixture.trackingNumber}`);
+      await expect(page).toHaveURL(new RegExp(`/logistics/shipments/${fixture.trackingNumber}$`));
       await auditPortalLayouts(page, [`/logistics/shipments/${fixture.trackingNumber}`]);
       await auditPortalLayouts(await customer.newPage(), [`/orders/${fixture.orderId}`]);
       const endpoint = `/api/v1/operations/shipments/${fixture.shipmentId}/events`;

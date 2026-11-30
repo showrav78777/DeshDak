@@ -160,6 +160,11 @@ try {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label} page has horizontal overflow`);
       await page.waitForLoadState("networkidle", { timeout: 15000 });
       await page.screenshot({ path: `/tmp/deshdak-quarantine-${label}-20261107.png`, fullPage: false });
+      const detail = await page.goto(`${origin}/admin/private-photos/${uiUpload.id}`);
+      assert.equal(detail.status(), 200);
+      await page.getByRole("heading", { name: "Quarantine review history" }).waitFor();
+      await page.getByText(uiUpload.id, { exact: true }).waitFor();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label} history has horizontal overflow`);
       await context.close();
     }
   } finally { await browser.close(); }

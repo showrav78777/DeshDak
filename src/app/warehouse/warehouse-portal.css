@@ -153,3 +153,6 @@
   .warehouse-portal-nav nav { order:3; flex:1 0 100%; flex-wrap:wrap; gap:4px; }
   .warehouse-portal-nav nav a { flex:1 1 auto; text-align:center; }
 }
+
+.warehouse-scan-result :is(h1, .warehouse-scanned-summary) { overflow-wrap: anywhere; }
+.warehouse-scan-result :is(input, select) { min-width: 0; max-width: 100%; }
