@@ -1,3 +1,4 @@
+import { verifyRecordLayout } from "./lib/verify-record-layout.mjs";
 import { randomBytes } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { SignJWT } from "jose";
@@ -47,6 +48,7 @@ try {
   const tracked = await request(`/api/v1/rmas/${rmaId}/return`, customerCookie, "POST", { trackingNumber: `RET-${marker}` }); assert(tracked.response.status === 200 && tracked.body.data.rma.status === "RETURN_IN_TRANSIT", "Return tracking failed.");
   current = await prisma.rma.findUniqueOrThrow({ where: { id: rmaId } }); const received = await request(`/api/v1/admin/rmas/${rmaId}/action`, adminCookie, "PATCH", { action: "MARK_RETURN_RECEIVED", note: "Return received at the assigned warehouse.", version: current.version }); assert(received.response.status === 200 && received.body.data.rma.status === "RETURN_RECEIVED", "Admin return receipt failed.");
   current = await prisma.rma.findUniqueOrThrow({ where: { id: rmaId } }); const inspectionBody = { result: "CONFIRMED", notes: "Physical damage matches the submitted claim evidence.", evidenceReferences: [`rma-evidence/${marker}/inspection.jpg`], version: current.version };
+  await verifyRecordLayout(origin, `/inspector/rmas/${current.reference}`, { token: inspectorCookie });
   assert((await request(`/api/v1/operations/rmas/${rmaId}/inspect`, foreignCookie, "POST", inspectionBody)).response.status === 404, "Foreign Inspector accessed the return.");
   const inspected = await request(`/api/v1/operations/rmas/${rmaId}/inspect`, inspectorCookie, "POST", inspectionBody); assert(inspected.response.status === 200 && inspected.body.data.rma.status === "INSPECTED", `Assigned inspection failed: ${JSON.stringify(inspected.body)}`);
   current = await prisma.rma.findUniqueOrThrow({ where: { id: rmaId } }); const decision = await request(`/api/v1/admin/rmas/${rmaId}/action`, adminCookie, "PATCH", { action: "APPROVE_REFUND", note: "Inspection confirms a partial refund of the approved gross amount.", liabilityParty: "CARRIER", approvedRefundAmount: 400, version: current.version }); assert(decision.response.status === 200 && decision.body.data.rma.decision === "PARTIAL_REFUND", "Refund decision failed.");

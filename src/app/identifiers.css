@@ -65,3 +65,10 @@
   .identifier-print-sheet .identifier-panel { display:block; }
   .identifier-print-sheet .identifier-panel-content { display:flex; }
 }
+
+@media screen and (max-width: 480px) {
+  .label-page { padding-inline: 12px; }
+  .label-toolbar { flex-wrap: wrap; gap: 10px; }
+  .thermal-label { box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; }
+  .thermal-label header { flex-wrap: wrap; gap: 4px; }
+}

@@ -1,3 +1,4 @@
+import { verifyRecordLayout } from "./lib/verify-record-layout.mjs";
 import { randomBytes } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { SignJWT } from "jose";
@@ -64,6 +65,13 @@ try {
   assert(publicDetail.response.status === 200 && publicDetail.body.data.article.bodyEn.includes("verified timeline"), "Published article detail API failed.");
   const publicPage = await request(`/help/${article.slug}?lang=bn`);
   assert(publicPage.response.status === 200 && publicPage.body.includes("ক্রসলি অর্ডার ট্র্যাক") && !publicPage.body.includes("<script>alert"), "Bilingual Help Centre page failed or rendered stored markup unsafely.");
+  await verifyRecordLayout(origin, `/help/${article.slug}`, { inspect: async page => {
+    await page.getByRole("link", { name: "বাংলা", exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("lang") === "bn");
+    await page.getByRole("heading", { level: 1, name: "ক্রসলি অর্ডার ট্র্যাক" }).waitFor();
+    await page.getByRole("link", { name: "English", exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get("lang") === "en");
+  } });
   const helpIndex = await request(`/help?q=warehouse&category=${category.slug}`);
   assert(helpIndex.response.status === 200 && helpIndex.body.includes("How to track a DeshDak order"), "Public Help Centre search page did not show published guidance.");
   const adminPage = await request("/admin/help", adminCookie);

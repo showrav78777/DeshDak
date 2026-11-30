@@ -1,3 +1,4 @@
+import { verifyRecordLayout } from "./lib/verify-record-layout.mjs";
 import { randomBytes } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { SignJWT } from "jose";
@@ -144,6 +145,7 @@ try {
   const replacementMeasured = await call(`/api/v1/operations/packages/${replacement.id}/measure`, { cookie: workerCookie, method: "POST", body: { actualWeightGrams: 1900, lengthMm: 420, widthMm: 320, heightMm: 240 } });
   assert(replacementMeasured.response.status === 200 && (await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status === "MEASURED", `Replacement measurement failed: ${JSON.stringify(replacementMeasured.body)}`);
   const activePackageId = replacement.id; const activePackageCode = replacement.packageCode;
+  await verifyRecordLayout(origin, `/admin/packages/${activePackageId}/label`, { token: adminCookie });
   const exceptionKey = `sfm-package-exception-${marker}`;
   const exception = await call("/api/v1/operations/package-exceptions", { cookie: workerCookie, method: "POST", key: exceptionKey, body: { orderNumber: created.body.data.request.order.orderNumber, warehouseId: warehouse.id, packageCode: activePackageCode, type: "TRACKING_MISMATCH", description: "Physical carrier label was checked and required an administrator reconciliation test." } });
   assert(exception.response.status === 201 && exception.body.data.exception.status === "OPEN", `Parcel exception reporting failed: ${JSON.stringify(exception.body)}`); ids.exceptions.push(exception.body.data.exception.id);
@@ -182,6 +184,7 @@ try {
   const requestDetailsPage = await call(`/ship-for-me/${requestId}`, { cookie: customerCookie });
   assert(requestDetailsPage.response.status === 200 && requestDetailsPage.body.includes(inboundTracking) && requestDetailsPage.body.includes(secondInboundTracking) && requestDetailsPage.body.includes("Second Verification Courier") && requestDetailsPage.body.includes(activePackageCode) && requestDetailsPage.body.includes("REPLACED / INACTIVE"), "Customer request details did not show source and replacement package traceability.");
   assert(requestDetailsPage.body.includes("Your parcel review is complete") && !requestDetailsPage.body.includes("Warehouse label evidence matched"), "Customer request details leaked internal exception evidence or omitted the safe resolution.");
+  await verifyRecordLayout(origin, `/ship-for-me/${requestId}`, { token: customerCookie });
   console.log("Ship for Me verification passed: restricted-goods address gate, multi-parcel receipt, inspection, controlled consolidation with immutable sources and replacement codes, aggregate measurement, parcel exceptions, quote blocking/resolution, separate shipping payment, dispatch readiness, RBAC, notifications, audit, and provider secrecy.");
 } finally {
   if (ids.users.length) await prisma.complianceScreeningAttempt.deleteMany({ where: { customerId: { in: ids.users } } });
