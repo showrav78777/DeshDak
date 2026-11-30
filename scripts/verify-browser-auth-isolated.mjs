@@ -46,7 +46,28 @@ try {
   const layoutSeller = await prisma.sellerProfile.create({ data: {
     userId: layoutUsers.seller.id, businessName: "Synthetic layout store", storeSlug: `layout-store-${randomBytes(8).toString("hex")}`, status: "APPROVED", originCountryCode: "BD",
   } });
-  process.env.E2E_LAYOUT_PORTALS = JSON.stringify({ seller: { ...layoutUsers.seller, storeSlug: layoutSeller.storeSlug }, sales: layoutUsers.sales });
+  const layoutCategory = await prisma.category.create({ data: {
+    slug: `layout-category-${randomBytes(8).toString("hex")}`, nameEn: "Synthetic layout category", isActive: true,
+  } });
+  const layoutProduct = await prisma.product.create({ data: {
+    titleEn: "Synthetic product with a longer name for checking storefront layout and wrapping",
+    description: "A populated fixture for checking the product detail and seller editor.",
+    categoryId: layoutCategory.id, sellerProfileId: layoutSeller.id, status: "ACTIVE", complianceStatus: "CLEAR",
+    originCountryCode: "BD", variants: { create: { priceBdt: 1200, inventoryQuantity: 10, stockStatus: "IN_STOCK" } },
+  } });
+  const layoutBusinessRole = await prisma.role.findUniqueOrThrow({ where: { code: "customer_business" } });
+  const layoutBusiness = await prisma.user.create({ data: {
+    email: `layout-business-${randomBytes(8).toString("hex")}@example.test`, fullName: "Synthetic Business Customer", status: "ACTIVE",
+    passwordHash: await bcrypt.hash(password, 12), roles: { create: { roleId: layoutBusinessRole.id } },
+  } });
+  const layoutAccount = await prisma.businessAccount.create({ data: {
+    organizationName: "Synthetic Business Account for Sales Review", ownerId: layoutBusiness.id,
+    assignments: { create: { userId: layoutUsers.sales.id, assignedById: layoutUsers.sales.id } },
+  } });
+  process.env.E2E_LAYOUT_PORTALS = JSON.stringify({
+    seller: { ...layoutUsers.seller, storeSlug: layoutSeller.storeSlug, productId: layoutProduct.id },
+    sales: { ...layoutUsers.sales, accountId: layoutAccount.id },
+  });
   const station = await prisma.warehouse.create({ data: { name: "Assigned browser station", country: "CN", type: "ORIGIN" } });
   // Direct legacy/import writers must obey the same case-insensitive identity
   // rule as supplier dispatch. Dedicated synthetic order, never customer data.

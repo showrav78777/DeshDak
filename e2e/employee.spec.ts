@@ -874,8 +874,18 @@ for (const portal of ["seller", "sales"] as const) {
       });
       expect(response.status()).toBe(200);
       await auditPortalLayouts(await context.newPage(), portal === "sales"
-        ? ["/sales"]
-        : ["/seller/dashboard", "/seller/integrations", "/seller/orders", "/seller/products", "/seller/products/import", "/seller/products/new", "/seller/reels", "/seller/store"]);
+        ? ["/sales", `/sales/accounts/${account.accountId}`]
+        : ["/seller/dashboard", "/seller/integrations", "/seller/orders", "/seller/products", "/seller/products/import", "/seller/products/new", "/seller/reels", "/seller/store", `/seller/products/${account.productId}`]);
     } finally { await context.close(); }
   });
 }
+
+test("populated product and store layouts", async ({ browser, baseURL }) => {
+  test.skip(!process.env.E2E_LAYOUT_PORTALS, "Requires disposable catalogue fixtures.");
+  test.setTimeout(120_000);
+  const { seller } = JSON.parse(process.env.E2E_LAYOUT_PORTALS!);
+  const context = await browser.newContext({ baseURL });
+  try {
+    await auditPortalLayouts(await context.newPage(), [`/products/${seller.productId}`, `/stores/${seller.storeSlug}`]);
+  } finally { await context.close(); }
+});

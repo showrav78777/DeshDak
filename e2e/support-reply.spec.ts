@@ -16,6 +16,7 @@ test("support reply recovery and private staff note", async ({ browser, baseURL 
       await page.route("**/api/v1/advertisements?**", route => route.fulfill({ json: { data: { advertisements: [] } } }));
       const path = internal ? `/support/tickets/${ticket.reference}` : `/support/${ticket.id}`;
       await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
       const form = page.locator(".ticket-message-form");
       const input = form.locator("textarea");
       const button = form.getByRole("button", { name: "Send message", exact: true });

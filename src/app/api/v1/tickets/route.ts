@@ -46,19 +46,25 @@ export async function POST(request: NextRequest) {
   if (input.rmaId && !rma) return apiError("RMA_NOT_FOUND", "The linked claim was not found.", 404);
   if (order && rma && rma.orderId !== order.id) return apiError("SUPPORT_LINK_MISMATCH", "The selected order and claim do not belong together.", 422);
   const now = new Date();
-  try {
-    const ticket = await prisma.$transaction(async (tx) => {
-      const assignedAgentId = await findLeastLoadedSupportAgent(tx);
-      const sla = await calculateSupportSla(tx, now);
-      const created = await tx.ticket.create({ data: { reference: createReference("TKT"), idempotencyKey, customerId: session.userId, assignedAgentId, orderId: order?.id ?? rma?.orderId ?? null, rmaId: rma?.id ?? null, category: input.category, subject: input.subject, status: assignedAgentId ? "ASSIGNED" : "OPEN", priority: ["PAYMENT", "RETURN_REFUND"].includes(input.category) ? "HIGH" : "NORMAL", slaDueAt: sla.dueAt, slaApproachingAt: sla.approachingAt, conversation: { create: { lastMessageAt: now, messages: { create: { idempotencyKey: `ticket-initial:${idempotencyKey}`, senderId: session.userId, body: input.body, attachmentRefs: input.attachmentReferences.length ? input.attachmentReferences : undefined } } } }, events: { create: { toStatus: assignedAgentId ? "ASSIGNED" : "OPEN", actorId: session.userId, note: "Customer opened a support ticket.", idempotencyKey: `ticket-created:${idempotencyKey}`, metadata: { category: input.category, attachmentCount: input.attachmentReferences.length, autoAssigned: Boolean(assignedAgentId), slaPolicyVersion: sla.policyVersion } } } } });
-      await tx.auditLog.create({ data: { actorId: session.userId, action: "ticket.customer_created", entityType: "Ticket", entityId: created.id, metadata: { category: created.category, orderId: created.orderId, rmaId: created.rmaId, assignedAgentId: created.assignedAgentId } } });
-      await createTransactionalNotification(tx, { userId: session.userId, eventType: "TICKET_CREATED", title: `Support request ${created.reference} received`, body: "Your request is recorded. You can follow every reply from the support center.", deepLink: `/support/${created.id}`, entityType: "Ticket", entityId: created.id, idempotencyKey: `ticket-notification:customer-created:${created.id}` });
-      if (assignedAgentId) await createTransactionalNotification(tx, { userId: assignedAgentId, eventType: "TICKET_ASSIGNED", title: `New ticket ${created.reference}`, body: input.subject, deepLink: `/support/tickets/${created.reference}`, entityType: "Ticket", entityId: created.id, priority: created.priority === "HIGH" ? "HIGH" : "NORMAL", channels: ["IN_APP"], idempotencyKey: `ticket-notification:assigned:${created.id}:1` });
-      return created;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    return apiSuccess({ ticket: { id: ticket.id, reference: ticket.reference, status: ticket.status, slaDueAt: ticket.slaDueAt }, idempotentReplay: false }, { status: 201, headers: noStore });
-  } catch (error) {
-    if ((error as { code?: string }).code === "P2002") return apiError("TICKET_CREATE_CONFLICT", "This support request was already created.", 409);
-    throw error;
+  // An aborted serializable transaction has no committed ticket or notifications.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const ticket = await prisma.$transaction(async (tx) => {
+        const assignedAgentId = await findLeastLoadedSupportAgent(tx);
+        const sla = await calculateSupportSla(tx, now);
+        const created = await tx.ticket.create({ data: { reference: createReference("TKT"), idempotencyKey, customerId: session.userId, assignedAgentId, orderId: order?.id ?? rma?.orderId ?? null, rmaId: rma?.id ?? null, category: input.category, subject: input.subject, status: assignedAgentId ? "ASSIGNED" : "OPEN", priority: ["PAYMENT", "RETURN_REFUND"].includes(input.category) ? "HIGH" : "NORMAL", slaDueAt: sla.dueAt, slaApproachingAt: sla.approachingAt, conversation: { create: { lastMessageAt: now, messages: { create: { idempotencyKey: `ticket-initial:${idempotencyKey}`, senderId: session.userId, body: input.body, attachmentRefs: input.attachmentReferences.length ? input.attachmentReferences : undefined } } } }, events: { create: { toStatus: assignedAgentId ? "ASSIGNED" : "OPEN", actorId: session.userId, note: "Customer opened a support ticket.", idempotencyKey: `ticket-created:${idempotencyKey}`, metadata: { category: input.category, attachmentCount: input.attachmentReferences.length, autoAssigned: Boolean(assignedAgentId), slaPolicyVersion: sla.policyVersion } } } } });
+        await tx.auditLog.create({ data: { actorId: session.userId, action: "ticket.customer_created", entityType: "Ticket", entityId: created.id, metadata: { category: created.category, orderId: created.orderId, rmaId: created.rmaId, assignedAgentId: created.assignedAgentId } } });
+        await createTransactionalNotification(tx, { userId: session.userId, eventType: "TICKET_CREATED", title: `Support request ${created.reference} received`, body: "Your request is recorded. You can follow every reply from the support center.", deepLink: `/support/${created.id}`, entityType: "Ticket", entityId: created.id, idempotencyKey: `ticket-notification:customer-created:${created.id}` });
+        if (assignedAgentId) await createTransactionalNotification(tx, { userId: assignedAgentId, eventType: "TICKET_ASSIGNED", title: `New ticket ${created.reference}`, body: input.subject, deepLink: `/support/tickets/${created.reference}`, entityType: "Ticket", entityId: created.id, priority: created.priority === "HIGH" ? "HIGH" : "NORMAL", channels: ["IN_APP"], idempotencyKey: `ticket-notification:assigned:${created.id}:1` });
+        return created;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return apiSuccess({ ticket: { id: ticket.id, reference: ticket.reference, status: ticket.status, slaDueAt: ticket.slaDueAt }, idempotentReplay: false }, { status: 201, headers: noStore });
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "P2034") continue;
+      if (code === "P2002") return apiError("TICKET_CREATE_CONFLICT", "This support request was already created.", 409);
+      throw error;
+    }
   }
+  return apiError("TICKET_CREATE_RETRY_REQUIRED", "Support is busy. Retry this request to keep your draft.", 409);
 }
