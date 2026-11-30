@@ -669,7 +669,7 @@ test.describe("warehouse handoff workflow", () => {
   test.describe.configure({ retries: 0 });
   test("receipt, inspection, measurement and customer timeline", async ({ browser, baseURL }) => {
     test.skip(!process.env.E2E_WORKFLOW, "Requires an isolated operational fixture.");
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const fixture = JSON.parse(process.env.E2E_WORKFLOW!) as { orderId: string; orderNumber: string; locationId: string; warehouseId: string; raceOrderNumber: string; inboundOrderNumber: string; inboundPackages: { packageCode: string; inboundTracking: string }[] };
     const worker = await browser.newContext({ baseURL, storageState: "e2e/.auth/warehouse.json", viewport: { width: 390, height: 844 } });
     const inspector = await browser.newContext({ baseURL, storageState: "e2e/.auth/inspector.json", viewport: { width: 390, height: 844 } });
@@ -727,7 +727,7 @@ test.describe("warehouse handoff workflow", () => {
       await expect(page.getByText("Waiting for Inspector", { exact: true })).toBeVisible({ timeout: 30_000 });
       expect((await worker.request.post(`/api/v1/operations/packages/${pkg.id}/inspect`, { headers: { Origin: baseURL! }, data: { type: "BASIC", result: "PASSED" } })).status()).toBe(403);
       const inspectionPage = await inspector.newPage();
-      await inspectionPage.goto(`/inspector/packages/${pkg.packageCode}`);
+      await auditPortalLayouts(inspectionPage, [`/inspector/packages/${pkg.packageCode}`]);
       await inspectionPage.getByLabel("3. Inspection notes").fill("Synthetic test: packaging and quantity checked.");
       const inspectEndpoint = `/api/v1/operations/packages/${pkg.id}/inspect`;
       const inspectionPayload = { type: "BASIC", result: "PASSED", notes: "Synthetic test: packaging and quantity checked." };
@@ -773,6 +773,8 @@ test.describe("warehouse handoff workflow", () => {
       await page.getByRole("button", { name: "Confirm put-away" }).click();
       expect((await stored).status()).toBe(200);
       await expect(page.getByText("Put away", { exact: true })).toBeVisible();
+      await auditPortalLayouts(page, [`/warehouse/packages/${pkg.packageCode}`, `/warehouse/packages/${pkg.packageCode}/label`]);
+      await auditPortalLayouts(await customer.newPage(), [`/orders/${fixture.orderId}`]);
       const timeline = await customer.request.get(`/api/v1/orders/${fixture.orderId}/timeline`);
       expect(timeline.status()).toBe(200);
       const order = (await timeline.json()).data.order;
@@ -787,13 +789,14 @@ test.describe("shipment tracking workflow", () => {
   test.describe.configure({ retries: 0 });
   test("publishes every stage through delivery and synchronizes customer tracking", async ({ browser, baseURL }) => {
     test.skip(!process.env.E2E_DELIVERY, "Requires a disposable post-payment shipment fixture.");
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     const fixture = JSON.parse(process.env.E2E_DELIVERY!) as { orderId: string; shipmentId: string; trackingNumber: string };
     const logistics = await browser.newContext({ baseURL, storageState: "e2e/.auth/logistics.json", viewport: { width: 390, height: 844 } });
     const customer = await browser.newContext({ baseURL, storageState: "e2e/.auth/customer.json" });
     try {
       const page = await logistics.newPage();
-      await page.goto(`/logistics/shipments/${fixture.trackingNumber}`);
+      await auditPortalLayouts(page, [`/logistics/shipments/${fixture.trackingNumber}`]);
+      await auditPortalLayouts(await customer.newPage(), [`/orders/${fixture.orderId}`]);
       const endpoint = `/api/v1/operations/shipments/${fixture.shipmentId}/events`;
       const headers = { Origin: baseURL!, "Idempotency-Key": "browser-invalid-transition-check" };
       expect((await logistics.request.post(endpoint, { headers, data: { status: "DELIVERED", location: "Demo hub", recipientName: "Test recipient", proofReference: "delivery-evidence/browser/demo.jpg" } })).status()).toBe(409);
