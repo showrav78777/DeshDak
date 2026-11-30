@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import type { Page } from "@playwright/test";
 
@@ -52,7 +53,7 @@ test.describe("admin MFA", () => {
   test.describe.configure({ retries: 0 });
   test("MFA gates quote issuance and single-use recovery", async ({ browser, baseURL }) => {
     test.skip(!process.env.E2E_ADMIN, "Requires a disposable administrator.");
-    test.setTimeout(240_000);
+    test.setTimeout(420_000);
     const credentials = JSON.parse(process.env.E2E_ADMIN!) as { capacity: { orderId: string; recordId: string; holdHistoryId: string }; pagedOrderId: string; email: string; password: string; inbound: { orderId: string; orderNumber: string; warehouseId: string; parcels: { recordId: string; reference: string; tracking: string }[] }; reviewer: { email: string; password: string }; correction: { orderId: string; recordId: string }; manualPurchase: { orderId: string; orderNumber: string; warehouseId: string }; issuance: { orderId: string; orderNumber: string; laneId: string } };
     const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
     const returning = await browser.newContext({ baseURL });
@@ -80,7 +81,11 @@ test.describe("admin MFA", () => {
       expect(codes.length).toBe(10);
       await expect(page.getByRole("heading", { name: "Recovery codes", exact: true })).toBeVisible();
       expect((await context.request.get("/api/v1/admin/users")).status()).toBe(200);
-      await auditPortalLayouts(page, ["/admin", "/admin/orders", "/admin/products", "/admin/launch-readiness", "/admin/private-videos", `/admin/purchases/${credentials.capacity.orderId}`]);
+      const inventory = JSON.parse(execFileSync(process.execPath, ["scripts/audit-page-inventory.mjs"], { encoding: "utf8" })) as { routes: { route: string; area: string; needsFixture: boolean }[] };
+      const adminPaths = inventory.routes
+        .filter(({ area, needsFixture, route }) => area === "admin" && !needsFixture && !["/admin/login", "/admin/setup"].includes(route))
+        .map(({ route }) => route);
+      await auditPortalLayouts(page, [...adminPaths, `/admin/purchases/${credentials.capacity.orderId}`]);
       await page.goto(`/admin/purchases/${credentials.capacity.orderId}`);
       await expect(page.getByRole("heading", { name: "Evidence record limit reached", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Save private supplier record" })).toHaveCount(0);

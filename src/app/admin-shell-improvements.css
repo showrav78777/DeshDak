@@ -34,3 +34,12 @@
 
 /* Keep route-transition scroll targets below the sticky Admin toolbar. */
 .admin-workspace-main{scroll-padding-top:88px}
+
+.warehouse-config-list .warehouse-list { grid-template-columns: minmax(0, 1fr); }
+.warehouse-config-list :is(article, .warehouse-heading > div, .warehouse-staff-list, .warehouse-locations > span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .warehouse-config-list .warehouse-heading { flex-wrap: wrap; }
+}

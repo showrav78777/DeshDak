@@ -47,3 +47,13 @@
 .launch-report-footer{color:#748792;font-size:9px;padding:20px 5px;text-align:center}
 @media(max-width:700px){.launch-readiness-report{padding:18px}.launch-report-header{display:grid}.launch-report-header dl{min-width:0;width:100%}.launch-report-summary,.launch-report-signals,.launch-report-gates dl{grid-template-columns:1fr 1fr}.launch-report-gates article>header{display:grid}}
 @media print{.launch-readiness-report{background:#fff;max-width:none;padding:0;page:launch-readiness-report}.launch-report-toolbar{display:none}.launch-report-header{border-radius:0}.launch-report-section{break-before:auto}.launch-report-footer{padding-bottom:0}@page launch-readiness-report{size:A4;margin:12mm}}
+
+@media screen and (max-width: 700px) {
+  .launch-readiness-report { min-width: 0; overflow-wrap: anywhere; }
+  .launch-report-toolbar { flex-wrap: wrap; gap: 12px; }
+  .launch-report-header, .launch-report-gates, .launch-report-gates article > header { grid-template-columns: minmax(0, 1fr); }
+  .launch-report-summary, .launch-report-gates dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .launch-report-signals { grid-template-columns: minmax(0, 1fr); }
+  .launch-report-signals article { flex-wrap: wrap; }
+  .report-status { white-space: normal; }
+}

@@ -1,6 +1,5 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { AdminShell } from "@/components/admin-shell";
 import { safeAdminPath } from "@/lib/safe-navigation";
 import { ROLE } from "@/lib/roles";
@@ -16,5 +15,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (session?.portal === "admin" && session.identityRoles.includes(ROLE.ADMIN) && session.mfaRequired && !session.mfaVerifiedAt) redirect(requestPath === "/admin" ? "/security/mfa" : `/security/mfa?next=${next}`);
   if (pathname === "/admin/login" || pathname === "/admin/setup") return children;
   if (!session?.roles.includes(ROLE.ADMIN) || session.portal !== "admin") redirect(`/admin/login?next=${next}`);
-  return <Suspense fallback={children}><AdminShell adminName={session.fullName}>{children}</AdminShell></Suspense>;
+  return <AdminShell adminName={session.fullName}>{children}</AdminShell>;
 }
