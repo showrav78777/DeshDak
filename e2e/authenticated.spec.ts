@@ -25,3 +25,38 @@ test("signed-in layout sweep: customer account", async ({ page }) => {
     }
   }
 });
+
+test("printed identifiers and scan destinations work for real records", async ({ page }) => {
+  test.skip(!process.env.E2E_ACCOUNT_REVIEW || !process.env.E2E_LAYOUT_PORTALS, "Requires isolated identifier fixtures.");
+  test.setTimeout(100_000);
+  const { orderId, orderNumber, foreignOrderNumber } = JSON.parse(process.env.E2E_ACCOUNT_REVIEW!);
+  const { seller } = JSON.parse(process.env.E2E_LAYOUT_PORTALS!);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [`/print/orders/${orderNumber}`, `/print/products/${seller.productCode}`]) {
+      expect((await page.goto(path))?.status(), path).toBe(200);
+      const sheet = page.locator(".identifier-print-sheet");
+      const images = sheet.getByRole("img");
+      await expect(images).toHaveCount(2);
+      for (const image of await images.all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(1);
+      await page.evaluate(() => { window.print = () => document.documentElement.setAttribute("data-test-print", "called"); });
+      await page.getByRole("button", { name: "Print QR & barcode" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-test-print", "called");
+      await page.emulateMedia({ media: "print" });
+      await expect(page.locator(".identifier-print-toolbar")).toBeHidden();
+      await expect(sheet).toBeVisible();
+      await page.emulateMedia({ media: "screen" });
+    }
+  }
+  await page.goto(`/scan/orders/${orderNumber}`);
+  await expect(page).toHaveURL(new RegExp(`/orders/${orderId}$`));
+  await page.goto(`/scan/products/${seller.productCode}`);
+  await expect(page).toHaveURL(new RegExp(`/products/${seller.productId}$`));
+  for (const prefix of ["/scan/orders", "/print/orders"]) {
+    expect((await page.goto(`${prefix}/${foreignOrderNumber}`))?.status()).toBe(404);
+  }
+});

@@ -65,7 +65,7 @@ try {
     assignments: { create: { userId: layoutUsers.sales.id, assignedById: layoutUsers.sales.id } },
   } });
   process.env.E2E_LAYOUT_PORTALS = JSON.stringify({
-    seller: { ...layoutUsers.seller, storeSlug: layoutSeller.storeSlug, productId: layoutProduct.id },
+    seller: { ...layoutUsers.seller, storeSlug: layoutSeller.storeSlug, productId: layoutProduct.id, productCode: layoutProduct.productCode },
     sales: { ...layoutUsers.sales, accountId: layoutAccount.id },
   });
   const station = await prisma.warehouse.create({ data: { name: "Assigned browser station", country: "CN", type: "ORIGIN" } });
